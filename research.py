@@ -58,12 +58,17 @@ DEFAULT_CONFIG = {
 }
 
 
+DEFAULT_AGENT_NAMES = ("planner", "reader", "critic", "writer")
+
+
 @dataclass(frozen=True)
 class AgentSettings:
     """Resolved model, prompt, and Ollama inference settings for one agent."""
 
     model: str
     options: dict
+    ollama_url: str
+    timeout: int
     system_prompt: str | None = None
     keep_alive: str | int | None = None
 
@@ -76,6 +81,9 @@ class RuntimeConfig:
     searxng_url: str
     fetcher_url: str
     ollama_timeout: int
+    base_model: str
+    base_options: dict
+    base_keep_alive: str | int | None
     rounds: int
     queries: int
     results: int
@@ -84,6 +92,20 @@ class RuntimeConfig:
     max_note_chars: int
     fetch_workers: int
     agents: dict[str, AgentSettings]
+
+    def agent(self, name: str) -> AgentSettings:
+        """Return settings for `name`, falling back to global defaults if unconfigured."""
+        if name in self.agents:
+            return self.agents[name]
+        env_model = os.getenv(f"{name.upper()}_MODEL")
+        return AgentSettings(
+            model=env_model or self.base_model,
+            options=dict(self.base_options),
+            ollama_url=self.ollama_url,
+            timeout=self.ollama_timeout,
+            system_prompt=None,
+            keep_alive=self.base_keep_alive,
+        )
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
@@ -94,6 +116,37 @@ def _deep_merge(base: dict, override: dict) -> dict:
         else:
             merged[k] = v
     return merged
+
+
+def _resolve_agent(
+    name: str,
+    agent_cfg: dict,
+    presets: dict,
+    base_model: str,
+    base_options: dict,
+    base_url: str,
+    base_timeout: int,
+    base_keep_alive: str | int | None,
+) -> AgentSettings:
+    preset_name = agent_cfg.get("preset")
+    if preset_name:
+        if preset_name not in presets:
+            raise ValueError(f"Agent '{name}' references unknown preset '{preset_name}'")
+        agent_cfg = _deep_merge(presets[preset_name], agent_cfg)
+
+    env_model = os.getenv(f"{name.upper()}_MODEL")
+    model = env_model or agent_cfg.get("model") or base_model
+    options = _deep_merge(base_options, agent_cfg.get("options", {}))
+    prompt = agent_cfg.get("system_prompt")
+    prompt = prompt.strip() if isinstance(prompt, str) and prompt.strip() else None
+    return AgentSettings(
+        model=model,
+        options=options,
+        ollama_url=agent_cfg.get("ollama_url") or base_url,
+        timeout=int(agent_cfg.get("timeout", base_timeout)),
+        system_prompt=prompt,
+        keep_alive=agent_cfg.get("keep_alive", base_keep_alive),
+    )
 
 
 def load_config(config_path: str | None = None) -> RuntimeConfig:
@@ -109,35 +162,40 @@ def load_config(config_path: str | None = None) -> RuntimeConfig:
     services = raw["services"]
     res = raw["research"]
     ollama = raw["ollama"]
+    presets = raw.get("presets", {})
     agents_raw = raw.get("agents", {})
 
+    base_url = os.getenv("OLLAMA_URL") or services["ollama_url"]
+    base_timeout = int(ollama.get("timeout", 900))
     base_model = os.getenv("OLLAMA_MODEL") or ollama.get("model", "llama3.1:8b")
     base_options = dict(ollama.get("options", {}))
     if os.getenv("NUM_CTX"):
         base_options["num_ctx"] = int(os.environ["NUM_CTX"])
     base_keep_alive = ollama.get("keep_alive")
 
-    agents: dict[str, AgentSettings] = {}
-    for name in ("planner", "reader", "critic", "writer"):
-        agent_cfg = agents_raw.get(name, {})
-        env_model = os.getenv(f"{name.upper()}_MODEL")
-        model = env_model or agent_cfg.get("model") or base_model
-        options = _deep_merge(base_options, agent_cfg.get("options", {}))
-        prompt = agent_cfg.get("system_prompt")
-        prompt = prompt.strip() if isinstance(prompt, str) and prompt.strip() else None
-        keep_alive = agent_cfg.get("keep_alive", base_keep_alive)
-        agents[name] = AgentSettings(
-            model=model,
-            options=options,
-            system_prompt=prompt,
-            keep_alive=keep_alive,
+    agent_names = dict.fromkeys((*DEFAULT_AGENT_NAMES, *agents_raw.keys()))
+    agents = {
+        name: _resolve_agent(
+            name,
+            agents_raw.get(name, {}),
+            presets,
+            base_model,
+            base_options,
+            base_url,
+            base_timeout,
+            base_keep_alive,
         )
+        for name in agent_names
+    }
 
     return RuntimeConfig(
-        ollama_url=os.getenv("OLLAMA_URL") or services["ollama_url"],
+        ollama_url=base_url,
         searxng_url=os.getenv("SEARXNG_URL") or services["searxng_url"],
         fetcher_url=os.getenv("FETCHER_URL") or services["fetcher_url"],
-        ollama_timeout=int(ollama.get("timeout", 900)),
+        ollama_timeout=base_timeout,
+        base_model=base_model,
+        base_options=base_options,
+        base_keep_alive=base_keep_alive,
         rounds=int(res["rounds"]),
         queries=int(res["queries"]),
         results=int(res["results"]),
@@ -169,7 +227,7 @@ def llm(
     user: str,
     json_mode: bool = False,
 ) -> str:
-    agent = cfg.agents[agent_name]
+    agent = cfg.agent(agent_name)
     payload: dict = {
         "model": agent.model,
         "stream": False,
@@ -183,7 +241,7 @@ def llm(
         payload["keep_alive"] = agent.keep_alive
     if json_mode:
         payload["format"] = "json"
-    r = httpx.post(f"{cfg.ollama_url}/api/chat", json=payload, timeout=cfg.ollama_timeout)
+    r = httpx.post(f"{agent.ollama_url}/api/chat", json=payload, timeout=agent.timeout)
     r.raise_for_status()
     text = r.json()["message"]["content"]
     # Reasoning models (deepseek-r1, qwen3, ...) may emit <think> blocks; drop them

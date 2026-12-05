@@ -76,10 +76,12 @@ Docker runs the two web pieces; the agent script runs on your Mac and talks to O
 
 ## Tuning & Custom Agents (`config.toml`)
 
-Edit [config.toml](file:///Users/akashnadimpally/Desktop/Beta/web-research/config.toml) (or pass `--config path/to/file.toml`) to configure and fine-tune each Ollama agent (`planner`, `reader`, `critic`, `writer`):
+Edit [config.toml](file:///Users/akashnadimpally/Desktop/Beta/web-research/config.toml) (or pass `--config path/to/file.toml`) to configure and fine-tune any agent (`planner`, `reader`, `critic`, `writer`, or any custom `[agents.<name>]` you add):
 
+- **`preset`**: Optional reusable profile from `[presets.<name>]` so multiple agents can share a model/options baseline.
 - **`model`**: Choose any local Ollama model per agent (e.g., a fast model for `reader`, a reasoning model like `qwen3` or `deepseek-r1` for `writer`).
 - **`options`**: Pass any Ollama `/api/chat` generation parameters globally under `[ollama.options]` or per agent under `[agents.<name>.options]` (`temperature`, `num_ctx`, `top_p`, `top_k`, `repeat_penalty`, `num_predict`, etc.).
+- **`ollama_url` / `timeout` / `keep_alive`**: Optional per-agent overrides (useful if a reasoning model needs a longer timeout or a separate Ollama host).
 - **`system_prompt`**: Override any agent's system prompt (supports `{today}` and `{n}` placeholders).
 - **`[research]` / `[services]`**: Set default `rounds`, `queries`, `results`, `pages`, `max_page_chars`, `fetch_workers`, and service URLs.
 

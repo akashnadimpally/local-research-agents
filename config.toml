@@ -33,8 +33,26 @@ temperature = 0.2
 # repeat_penalty = 1.1
 # num_predict = -1
 
+# Reusable presets (optional). Any agent can reference `preset = "<name>"`
+# and override only the fields it wants to change.
+# [presets.fast]
+# model = "llama3.2:3b"
+# [presets.fast.options]
+# temperature = 0.1
+# num_ctx = 4096
+#
+# [presets.reasoning]
+# model = "deepseek-r1:14b"
+# timeout = 1800
+# [presets.reasoning.options]
+# temperature = 0.4
+# num_ctx = 16384
+
 # ---------------------------------------------------------------------------
-# Per-agent overrides: model, options, and optional custom system_prompt.
+# Per-agent overrides: add any [agents.<name>] section (built-in or custom).
+# Each agent inherits [ollama] defaults -> optional [presets.<preset>] -> its own keys,
+# plus <NAME>_MODEL env var overrides. Supported keys:
+#   preset, model, ollama_url, timeout, keep_alive, system_prompt, [agents.<name>.options]
 # ---------------------------------------------------------------------------
 
 [agents.planner]
@@ -50,7 +68,7 @@ temperature = 0.2
 temperature = 0.2
 
 [agents.reader]
-# model = "llama3.1:8b"
+model = "llama3.1:8b"
 # system_prompt = """
 # You are a research reader. Extract ONLY facts relevant to the question.
 # If nothing is relevant, reply exactly: NOT_RELEVANT
@@ -72,7 +90,7 @@ temperature = 0.1
 temperature = 0.2
 
 [agents.writer]
-# model = "qwen3:8b"
+model = "gpt-oss:20b"
 # Available prompt placeholders: {today}
 # system_prompt = """
 # You are a careful analyst. Today is {today}.
