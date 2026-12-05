@@ -5,59 +5,85 @@
 # override values in this file when set.
 
 [services]
+# Base URL for the local Ollama API server (overridden by OLLAMA_URL env var).
 ollama_url = "http://localhost:11434"
+# Base URL for the SearXNG meta-search container (overridden by SEARXNG_URL env var).
 searxng_url = "http://localhost:8080"
+# Base URL for the headless Chromium fetcher FastAPI service (overridden by FETCHER_URL env var).
 fetcher_url = "http://localhost:8000"
 
 [research]
-rounds = 1
-queries = 3
-results = 4
-pages = 6
-max_page_chars = 10000
-max_note_chars = 1500
-fetch_workers = 4
+# Number of extra critic-driven follow-up search rounds after the initial round (0 = single pass; CLI: --rounds).
+rounds = 4
+# Number of search queries generated per round by the planner/critic (CLI: --queries).
+queries = 10
+# Maximum search results fetched from SearXNG per query (CLI: --results).
+results = 50
+# Maximum unique web pages fetched and read per round (CLI: --pages).
+pages = 25
+# Maximum characters extracted from each web page and sent to the reader (overridden by MAX_PAGE_CHARS env var).
+max_page_chars = 100000
+# Maximum characters kept from each reader note before passing to critic/writer.
+max_note_chars = 15000
+# Number of parallel worker threads used to call the fetcher service.
+fetch_workers = 10
 
 [ollama]
+# Default Ollama model name used by any agent without its own `model` override (overridden by OLLAMA_MODEL env var).
 model = "llama3.1:8b"
+# HTTP request timeout in seconds for Ollama /api/chat calls.
 timeout = 900
+# How long Ollama keeps the model loaded in memory after a request (e.g. "5m", "1h", or 0 to unload immediately).
 # keep_alive = "5m"
 
 # Default Ollama generation options applied to all agents.
 # Any valid Ollama /api/chat "options" key works here.
 [ollama.options]
+# Context window size in tokens sent to Ollama (overridden by NUM_CTX env var).
 num_ctx = 8192
+# Sampling temperature (0.0 = deterministic, higher = more creative/varied).
 temperature = 0.2
+# Nucleus sampling threshold: only tokens within this cumulative probability mass are considered.
 # top_p = 0.9
+# Top-K sampling: limits next-token selection to the K most likely tokens.
 # top_k = 40
+# Penalty > 1.0 discourages repeating recent tokens in the output.
 # repeat_penalty = 1.1
+# Maximum number of tokens to generate (-1 = unlimited until EOS/context limit).
 # num_predict = -1
 
 # Reusable presets (optional). Any agent can reference `preset = "<name>"`
 # and override only the fields it wants to change.
 # [presets.fast]
-# model = "llama3.2:3b"
+# model = "llama3.2:3b"          # Model name for this preset
 # [presets.fast.options]
-# temperature = 0.1
-# num_ctx = 4096
+# temperature = 0.1              # Lower temperature for focused extraction
+# num_ctx = 4096                 # Smaller context window for speed/low RAM
 #
 # [presets.reasoning]
-# model = "deepseek-r1:14b"
-# timeout = 1800
+# model = "deepseek-r1:14b"      # Reasoning model for this preset
+# timeout = 1800                 # Longer timeout for slower reasoning models
 # [presets.reasoning.options]
-# temperature = 0.4
-# num_ctx = 16384
+# temperature = 0.4              # Moderate temperature for synthesis/reasoning
+# num_ctx = 16384                # Larger context window for multi-note synthesis
 
 # ---------------------------------------------------------------------------
 # Per-agent overrides: add any [agents.<name>] section (built-in or custom).
 # Each agent inherits [ollama] defaults -> optional [presets.<preset>] -> its own keys,
 # plus <NAME>_MODEL env var overrides. Supported keys:
-#   preset, model, ollama_url, timeout, keep_alive, system_prompt, [agents.<name>.options]
+#   preset        : Name of a [presets.<name>] profile to inherit from
+#   model         : Ollama model name for this agent
+#   ollama_url    : Separate Ollama server URL for this agent
+#   timeout       : Request timeout in seconds for this agent
+#   keep_alive    : Model memory retention duration for this agent
+#   system_prompt : Custom system prompt template (supports {today} and {n})
+#   [agents.<name>.options] : Any Ollama /api/chat "options" overrides
 # ---------------------------------------------------------------------------
 
 [agents.planner]
+# Model used to turn the user's question into diverse search queries (overridden by PLANNER_MODEL env var).
 # model = "llama3.1:8b"
-# Available prompt placeholders: {today}, {n}
+# Custom system prompt for the planner. Available placeholders: {today}, {n}.
 # system_prompt = """
 # You are a research planner. Today is {today}.
 # Turn the user's research question into {n} diverse, specific web search queries.
@@ -65,21 +91,26 @@ temperature = 0.2
 # """
 
 [agents.planner.options]
+# Low temperature keeps generated search queries focused and valid JSON.
 temperature = 0.2
 
 [agents.reader]
+# Model used to extract relevant facts from each fetched web page (overridden by READER_MODEL env var).
 model = "llama3.1:8b"
+# Custom system prompt for the reader. Available placeholders: {today}.
 # system_prompt = """
 # You are a research reader. Extract ONLY facts relevant to the question.
 # If nothing is relevant, reply exactly: NOT_RELEVANT
 # """
 
 [agents.reader.options]
+# Very low temperature for factual, literal extraction from page text.
 temperature = 0.1
 
 [agents.critic]
+# Model used to evaluate notes for gaps and propose follow-up queries (overridden by CRITIC_MODEL env var).
 # model = "llama3.1:8b"
-# Available prompt placeholders: {today}, {n}
+# Custom system prompt for the critic. Available placeholders: {today}, {n}.
 # system_prompt = """
 # You are a research critic. Today is {today}.
 # Decide whether the notes are sufficient, or propose up to {n} NEW search queries.
@@ -87,15 +118,18 @@ temperature = 0.1
 # """
 
 [agents.critic.options]
+# Low temperature for reliable gap analysis and JSON query output.
 temperature = 0.2
 
 [agents.writer]
+# Model used to reason over all gathered notes and write the final cited answer (overridden by WRITER_MODEL env var).
 model = "gpt-oss:20b"
-# Available prompt placeholders: {today}
+# Custom system prompt for the writer. Available placeholders: {today}.
 # system_prompt = """
 # You are a careful analyst. Today is {today}.
 # Answer using ONLY the numbered notes, citing sources like [1] or [2][4].
 # """
 
 [agents.writer.options]
+# Slightly higher temperature for fluent, well-structured synthesis.
 temperature = 0.3
