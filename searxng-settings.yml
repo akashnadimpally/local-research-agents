@@ -1,0 +1,14 @@
+# Minimal SearXNG config for local, single-user use.
+# Generate a real secret with:  openssl rand -hex 32
+use_default_settings: true
+
+server:
+  secret_key: "26e9d3866f5b4299124e558cf461dec84961907cc0cc17b0b38bce5f070c5dcc"
+  limiter: false        # no bot-limiter needed for a private local instance
+  image_proxy: false
+
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json              # required: the research script uses the JSON API

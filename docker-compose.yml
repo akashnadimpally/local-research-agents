@@ -1,0 +1,27 @@
+services:
+  # Meta-search engine (aggregates Google, Bing, DuckDuckGo, Brave, etc.) with a JSON API
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./searxng-settings.yml:/etc/searxng/settings.yml
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8080/
+    restart: unless-stopped
+
+  # Headless Chromium that loads pages like a normal browser (JavaScript, cookies, redirects)
+  # and returns clean readable text/markdown
+  fetcher:
+    build:
+      context: .
+      dockerfile: Dockerfile.fetcher
+    container_name: fetcher
+    ports:
+      - "127.0.0.1:8000:8000"
+    init: true
+    ipc: host
+    environment:
+      - MAX_TABS=4
+    restart: unless-stopped
