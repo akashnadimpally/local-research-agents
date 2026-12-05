@@ -1,0 +1,83 @@
+# Configuration for local multi-agent web research.
+# CLI flags (--rounds, --queries, etc.) and environment variables
+# (OLLAMA_MODEL, PLANNER_MODEL, READER_MODEL, CRITIC_MODEL, WRITER_MODEL,
+# OLLAMA_URL, SEARXNG_URL, FETCHER_URL, NUM_CTX, MAX_PAGE_CHARS)
+# override values in this file when set.
+
+[services]
+ollama_url = "http://localhost:11434"
+searxng_url = "http://localhost:8080"
+fetcher_url = "http://localhost:8000"
+
+[research]
+rounds = 1
+queries = 3
+results = 4
+pages = 6
+max_page_chars = 10000
+max_note_chars = 1500
+fetch_workers = 4
+
+[ollama]
+model = "llama3.1:8b"
+timeout = 900
+# keep_alive = "5m"
+
+# Default Ollama generation options applied to all agents.
+# Any valid Ollama /api/chat "options" key works here.
+[ollama.options]
+num_ctx = 8192
+temperature = 0.2
+# top_p = 0.9
+# top_k = 40
+# repeat_penalty = 1.1
+# num_predict = -1
+
+# ---------------------------------------------------------------------------
+# Per-agent overrides: model, options, and optional custom system_prompt.
+# ---------------------------------------------------------------------------
+
+[agents.planner]
+# model = "llama3.1:8b"
+# Available prompt placeholders: {today}, {n}
+# system_prompt = """
+# You are a research planner. Today is {today}.
+# Turn the user's research question into {n} diverse, specific web search queries.
+# Reply with JSON only: {"queries": ["...", "..."]}
+# """
+
+[agents.planner.options]
+temperature = 0.2
+
+[agents.reader]
+# model = "llama3.1:8b"
+# system_prompt = """
+# You are a research reader. Extract ONLY facts relevant to the question.
+# If nothing is relevant, reply exactly: NOT_RELEVANT
+# """
+
+[agents.reader.options]
+temperature = 0.1
+
+[agents.critic]
+# model = "llama3.1:8b"
+# Available prompt placeholders: {today}, {n}
+# system_prompt = """
+# You are a research critic. Today is {today}.
+# Decide whether the notes are sufficient, or propose up to {n} NEW search queries.
+# Reply with JSON only: {"sufficient": true|false, "gaps": "...", "queries": ["..."]}
+# """
+
+[agents.critic.options]
+temperature = 0.2
+
+[agents.writer]
+# model = "qwen3:8b"
+# Available prompt placeholders: {today}
+# system_prompt = """
+# You are a careful analyst. Today is {today}.
+# Answer using ONLY the numbered notes, citing sources like [1] or [2][4].
+# """
+
+[agents.writer.options]
+temperature = 0.3

@@ -74,16 +74,25 @@ Docker runs the two web pieces; the agent script runs on your Mac and talks to O
    python research.py "Your research question" --rounds 1 --out answer.md
    ```
 
-## Tuning
+## Tuning & Custom Agents (`config.toml`)
+
+Edit [config.toml](file:///Users/akashnadimpally/Desktop/Beta/web-research/config.toml) (or pass `--config path/to/file.toml`) to configure and fine-tune each Ollama agent (`planner`, `reader`, `critic`, `writer`):
+
+- **`model`**: Choose any local Ollama model per agent (e.g., a fast model for `reader`, a reasoning model like `qwen3` or `deepseek-r1` for `writer`).
+- **`options`**: Pass any Ollama `/api/chat` generation parameters globally under `[ollama.options]` or per agent under `[agents.<name>.options]` (`temperature`, `num_ctx`, `top_p`, `top_k`, `repeat_penalty`, `num_predict`, etc.).
+- **`system_prompt`**: Override any agent's system prompt (supports `{today}` and `{n}` placeholders).
+- **`[research]` / `[services]`**: Set default `rounds`, `queries`, `results`, `pages`, `max_page_chars`, `fetch_workers`, and service URLs.
+
+Environment variables still override `config.toml` when set:
 
 | Env var | Purpose |
 |---|---|
 | `OLLAMA_MODEL` | model for all agents (default `llama3.1:8b`) |
-| `PLANNER_MODEL`, `READER_MODEL`, `WRITER_MODEL` | per-agent override, e.g. a small fast model for reading, a bigger/reasoning model (`qwen3`, `deepseek-r1`) for writing |
+| `PLANNER_MODEL`, `READER_MODEL`, `CRITIC_MODEL`, `WRITER_MODEL` | per-agent model override |
 | `NUM_CTX` | context window sent to Ollama (default 8192). Raise it if your RAM allows |
 | `MAX_PAGE_CHARS` | text per page given to the reader (default 10000) |
 
-Flags: `--rounds` (critic follow-up loops), `--queries`, `--results`, `--pages`.
+Flags: `--config`, `--rounds` (critic follow-up loops), `--queries`, `--results`, `--pages`, `--out`.
 
 ## Notes and limits
 
